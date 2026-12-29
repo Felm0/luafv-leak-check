@@ -6,6 +6,18 @@ Es un solo archivo de PowerShell. No pide administrador, no instala nada y no to
 
 *[Read in English](README.md)*
 
+## Comprobalo en tu PC
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\LuafvLeak.ps1 -SelfTest
+```
+
+Si dice `Affected : True`, tu PC tiene la falla. En ese caso, la prueba deja unos 100 archivos abiertos hasta que reinicies.
+
+![Archivos sin soltar en System después de 15 aperturas, cinco vueltas por caso](results/chart.svg)
+
+Cada vuelta está en [`results/`](results/README.md), también las que tuvieron ruido.
+
 ## El problema
 
 En las versiones afectadas, cada arranque de un programa de 32 bits **sin manifiesto** deja archivos abiertos en el proceso System (PID 4). Quedan ahí hasta reiniciar y ocupan memoria. La falla está en la virtualización de archivos de UAC (`luafv.sys`), una función de compatibilidad que Windows activa justo para esos programas.

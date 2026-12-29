@@ -6,6 +6,20 @@ One PowerShell file. No administrator rights, no installation, no registry or dr
 
 *[Leer en español](README.es.md)*
 
+## Check your own PC
+
+Don't take our word for it. Download `LuafvLeak.ps1`, open PowerShell in that folder, and run:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\LuafvLeak.ps1 -SelfTest
+```
+
+It builds small test programs, starts them, counts what Windows leaves open, and deletes them. `Affected : True` means your PC has the leak. In that case, the test itself leaves about 100 handles until the next reboot.
+
+![Handles left open in System after 15 starts, five rounds per case](results/chart.svg)
+
+Every round is in [`results/`](results/README.md), including the noisy ones.
+
 ## The problem
 
 On affected builds, each start of a 32-bit program **without an application manifest** leaves File handles open in the System process (PID 4). They stay there until you reboot, and they hold kernel memory. The leak happens in UAC file virtualization (`luafv.sys`), a compatibility feature that Windows turns on for exactly those programs.
@@ -16,12 +30,13 @@ You may be running one without knowing it. **Git Credential Manager 2.6.1**, see
 
 One laptop, Windows 11 26H2 build 26300.10251, `luafv.sys` 10.0.26100.9949.
 
-An empty test program, 150 starts per round, two rounds:
+An empty 32-bit test program, 3 rounds of 150 starts:
 
-| Same program, 32-bit | Handles left in System |
+| Same program | Handles left per round |
 |---|---|
-| Without manifest | 300 and 300 |
-| With an `asInvoker` manifest | 8 and 0 |
+| Without manifest | 300, 302, 300 |
+| With an `asInvoker` manifest | 4, 2, 32 |
+| Without manifest, started with `-Run` | 0, 0, 4 |
 
 Git Credential Manager (`--version`), 5 alternating rounds of 15 starts:
 
@@ -35,8 +50,6 @@ Other programs were running, so small differences are noise. The time difference
 On that laptop, System gained about 1,500 handles per hour. The memory cost was modest: roughly 6 KB per start (a noisy estimate). Heavier use can be much worse: [another project](https://github.com/Open-BFME/Open-BFME-1/issues/208) reported 8 GB of paged pool from an old compiler, and found the same trigger before we did. There is also a [Microsoft Q&A thread](https://learn.microsoft.com/en-us/answers/questions/6061272/org-wide-kernel-memory-leak-in-luafv-sys-luaf-tag) about the leak. When we read it in December 2026, it had no confirmed fix.
 
 ## Use it
-
-Download `LuafvLeak.ps1`, open PowerShell in that folder, and run:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\LuafvLeak.ps1

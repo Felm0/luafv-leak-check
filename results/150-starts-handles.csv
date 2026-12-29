@@ -1,0 +1,10 @@
+utc_time,case,round,starts,handles
+2026-12-29T19:59:21Z,empty-32bit-without-manifest,1,150,300
+2026-12-29T19:59:29Z,empty-32bit-with-manifest,1,150,4
+2026-12-29T19:59:36Z,empty-32bit-without-manifest-using-run,1,150,0
+2026-12-29T19:59:45Z,empty-32bit-without-manifest,2,150,302
+2026-12-29T19:59:52Z,empty-32bit-with-manifest,2,150,2
+2026-12-29T20:00:01Z,empty-32bit-without-manifest-using-run,2,150,0
+2026-12-29T20:00:15Z,empty-32bit-without-manifest,3,150,300
+2026-12-29T20:00:30Z,empty-32bit-with-manifest,3,150,32
+2026-12-29T20:00:43Z,empty-32bit-without-manifest-using-run,3,150,4
