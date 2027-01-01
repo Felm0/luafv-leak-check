@@ -92,4 +92,6 @@ Las pruebas que no abren programas de prueba:
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\run-tests.ps1 -SkipLeakTests
 ```
 
+Sin `-SkipLeakTests` las pruebas también corren la autoprueba, que en una PC afectada deja unos 100 archivos abiertos hasta reiniciar.
+
 Si te ahorró tiempo, una estrella ayuda a que otras personas lo encuentren.
