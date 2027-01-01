@@ -1,6 +1,6 @@
 # LuafvLeak
 
-**Windows 11 can lose kernel memory every time an old 32-bit program starts. This script tells you if your PC does it, which program causes it, and how to avoid it.**
+**Windows 11 kernel memory leak (`luafv.sys`, pool tag `Luaf`): handles pile up in System every time an old 32-bit program starts.** This script checks whether your PC does it, names the program that causes it, and can start it without the leak.
 
 One PowerShell file. No administrator rights, no installation, no registry or driver changes.
 
@@ -8,13 +8,42 @@ One PowerShell file. No administrator rights, no installation, no registry or dr
 
 ## Check your own PC
 
-Don't take our word for it. Download `LuafvLeak.ps1`, open PowerShell in that folder, and run:
+Don't take our word for it. Download `LuafvLeak.ps1`, open PowerShell in that folder, and run the read-only check. It changes nothing:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\LuafvLeak.ps1
+```
+
+Real output from the affected laptop (the decimal mark follows your Windows language):
+
+```text
+Windows         : 26H2 26300.10251
+LuafvVersion    : 10.0.26100.9949
+HoursSinceBoot  : 27,5
+MatchingHandles : 38362
+PerHour         : 1396
+LuafPoolMB      : 37,7
+Verdict         : Likely affected. Confirm with -SelfTest (it leaks a little on an affected PC), then find the program
+                  with -Watch 120.
+```
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Finished. Read `Verdict`: "No clear sign yet" does not prove your PC is fine. |
+| 1 | PowerShell stopped with an error, for example a mistyped parameter. |
+| 3 | Incomplete: something could not be read. The output lists what is `unknown` and why. |
+
+A locked-down or sandboxed session can refuse one of the readings with "Access denied". The script then prints everything it could read, never says your PC is fine, and exits 3.
+
+## Prove it with the self-test
+
+**Before you run it:** on an affected PC the self-test itself leaks, about 100 handles that stay until you reboot. `-WhatIf` shows what it would do without doing it.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\LuafvLeak.ps1 -SelfTest
 ```
 
-It builds small test programs, starts them, counts what Windows leaves open, and deletes them. `Affected : True` means your PC has the leak. In that case, the test itself leaves about 100 handles until the next reboot.
+It builds small test programs, starts them, counts what Windows leaves open, and deletes them. `Affected : True` means your PC has the leak.
 
 ![Handles left open in System after 15 starts, five rounds per case](results/chart.svg)
 
@@ -51,19 +80,15 @@ On that laptop, System gained about 1,500 handles per hour. The memory cost was 
 
 ## Use it
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\LuafvLeak.ps1
-```
-
 | Add this | What it does |
 |---|---|
 | *(nothing)* | Read-only check: handles, kernel memory, driver version |
-| `-SelfTest` | Proves whether this PC leaks, using small programs it builds and deletes |
+| `-SelfTest` | Proves whether this PC leaks, using small programs it builds and deletes. On an affected PC it leaves about 100 handles until the next reboot |
 | `-Watch 120` | Lists the programs that trigger it during 120 seconds |
 | `-Inspect C:\Tools\old.exe` | Says whether that program would trigger it |
-| `-Run C:\Tools\old.exe -Arguments "/x"` | Runs it with virtualization off, for that run only |
+| `-Run C:\Tools\old.exe -Arguments "/x"` | Runs it with virtualization off, for that run only. The exit code is the program's |
 
-`-SelfTest` and `-Run` accept `-WhatIf`, which shows what would happen without doing it. On an affected PC, `-SelfTest` itself leaves about 100 handles until the next reboot.
+`-SelfTest` and `-Run` accept `-WhatIf`.
 
 ## Fix it
 
@@ -79,15 +104,24 @@ There is nothing to undo: `-Run` only affects the process it starts.
 - With virtualization off, an old program that writes to `Program Files` or `Windows` gets "access denied" instead of a silent redirect to `VirtualStore`. Files it saved there before will not be visible to it.
 - `-Watch` can miss programs that live only a few milliseconds.
 - It reads undocumented Windows structures, so a future build could break it.
-- Tested on one PC and one build. Reports from other builds are welcome.
-- Requires 64-bit Windows. Tested with Windows PowerShell 5.1, not with PowerShell 7.
+- Requires 64-bit Windows.
+
+## Where it was tested
+
+One laptop with Windows 11 26H2 (build 26300.10251), 64-bit Windows PowerShell 5.1, without administrator rights. Not tried on any other PC, on Windows 10 or on PowerShell 7. Reports from other builds are welcome.
 
 ## Tests
 
+The safe set reads only and starts no test program:
+
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tests\run-tests.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\run-tests.ps1 -SkipLeakTests
 ```
+
+Without `-SkipLeakTests` the tests also run the self-test, which leaves about 100 handles until the next reboot on an affected PC.
 
 ## License
 
 MIT
+
+If this saved you time, a star helps other people find it.

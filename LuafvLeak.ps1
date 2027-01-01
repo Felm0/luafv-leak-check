@@ -9,6 +9,10 @@
 
   Nothing here needs administrator rights, and nothing is installed or changed permanently.
 
+  Exit codes: 0 finished (read the result); 1 PowerShell stopped with an error, such as a
+  mistyped parameter; 3 the read-only check is incomplete (something could not be read).
+  -Run returns the exit code of the program it started.
+
 .EXAMPLE
   .\LuafvLeak.ps1                                  Read-only check of this PC.
 .EXAMPLE
@@ -300,19 +304,47 @@ switch ($PSCmdlet.ParameterSetName) {
         if (-not $hits.Count) { Write-Host 'No virtualized program started. Very short-lived ones can be missed.' }
     }
     default {
-        $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
-        $sys = Join-Path $env:WINDIR 'System32\drivers\luafv.sys'
-        $boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
-        $leaked = [LuafvLeak.Native]::LeakedHandles()
-        $hours = [math]::Max(0.1, ((Get-Date) - $boot).TotalHours)
+        # Each reading stands alone: a locked-down session can refuse one and allow the rest.
+        $missing = [ordered]@{}
+        function Read-Part {
+            param([string]$Name, [scriptblock]$From)
+            try { & $From }
+            catch { $missing[$Name] = $_.Exception.Message.Trim(); $null }
+        }
+        $windows = Read-Part 'Windows' {
+            $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+            "$($cv.DisplayVersion) $($cv.CurrentBuild).$($cv.UBR)"
+        }
+        $driver = Read-Part 'LuafvVersion' {
+            $sys = Join-Path $env:WINDIR 'System32\drivers\luafv.sys'
+            if (Test-Path -LiteralPath $sys) { (Get-Item -LiteralPath $sys).VersionInfo.ProductVersion } else { 'not present' }
+        }
+        $boot = Read-Part 'HoursSinceBoot' { (Get-CimInstance Win32_OperatingSystem).LastBootUpTime }
+        $leaked = Read-Part 'MatchingHandles' { [LuafvLeak.Native]::LeakedHandles() }
+        $pool = Read-Part 'LuafPoolMB' { [math]::Round([LuafvLeak.Native]::LuafPoolBytes() / 1MB, 1) }
+        $hours = if ($null -ne $boot) { [math]::Max(0.1, ((Get-Date) - $boot).TotalHours) }
+        $verdict = if ($null -ne $leaked -and $leaked -ge 1000) {
+            'Likely affected. Confirm with -SelfTest (it leaks a little on an affected PC), then find the program with -Watch 120.'
+        } elseif ($missing.Count) {
+            'Unknown: the check is incomplete. This does not mean your PC is fine.'
+        } else {
+            'No clear sign yet. Confirm with -SelfTest (it leaks a little on an affected PC).'
+        }
+        $unknown = 'unknown'
         [pscustomobject]@{
-            Windows = "$($cv.DisplayVersion) $($cv.CurrentBuild).$($cv.UBR)"
-            LuafvVersion = if (Test-Path -LiteralPath $sys) { (Get-Item -LiteralPath $sys).VersionInfo.ProductVersion } else { 'not present' }
-            HoursSinceBoot = [math]::Round($hours, 1)
-            MatchingHandles = $leaked
-            PerHour = [math]::Round($leaked / $hours)
-            LuafPoolMB = [math]::Round([LuafvLeak.Native]::LuafPoolBytes() / 1MB, 1)
-            Verdict = if ($leaked -ge 1000) { 'Likely affected. Confirm with -SelfTest, then find the program with -Watch 120.' } else { 'No clear sign yet. Confirm with -SelfTest.' }
+            Windows = if ($null -ne $windows) { $windows } else { $unknown }
+            LuafvVersion = if ($null -ne $driver) { $driver } else { $unknown }
+            HoursSinceBoot = if ($null -ne $hours) { [math]::Round($hours, 1) } else { $unknown }
+            MatchingHandles = if ($null -ne $leaked) { $leaked } else { $unknown }
+            PerHour = if ($null -ne $leaked -and $null -ne $hours) { [math]::Round($leaked / $hours) } else { $unknown }
+            LuafPoolMB = if ($null -ne $pool) { $pool } else { $unknown }
+            Verdict = $verdict
+        }
+        if ($missing.Count) {
+            Write-Host 'Could not read:'
+            foreach ($k in $missing.Keys) { Write-Host "  $k : $($missing[$k])" }
+            Write-Host 'The other values above were read. Try again from a normal PowerShell window.'
+            exit 3
         }
     }
 }
