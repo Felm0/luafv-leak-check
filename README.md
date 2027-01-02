@@ -1,5 +1,17 @@
 # LuafvLeak
 
+## Quick reference for agents
+
+Use to investigate System handle growth linked to starts of legacy 32-bit programs without a manifest. It is not a general memory-leak detector. Requires 64-bit Windows. Tested on Windows 11 with Windows PowerShell 5.1; Windows 10 and PowerShell 7 are untested, not established as incompatible.
+
+```powershell
+git clone https://github.com/Felm0/luafv-leak-check
+cd luafv-leak-check
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\LuafvLeak.ps1
+```
+
+This default check only reads: inspect `Verdict`, `MatchingHandles` and any unknown readings. Exit 0 means completed, not healthy; 3 means incomplete; PowerShell errors such as a mistyped parameter exit 1. `-Run` returns the child's code and changes virtualization only for that launched process, not its children. `-SelfTest` is not read-only: it builds and starts programs and can leave about 100 handles until reboot. Read its warning before choosing it.
+
 **Windows 11 kernel memory leak (`luafv.sys`, pool tag `Luaf`): handles pile up in System every time an old 32-bit program starts.** This script checks whether your PC does it, names the program that causes it, and can start it without the leak.
 
 One PowerShell file. No administrator rights, no installation, no registry or driver changes.
